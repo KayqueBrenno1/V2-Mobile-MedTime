@@ -1,6 +1,8 @@
 package com.example.v2_medtime.screens.components
 
+import android.Manifest
 import android.content.ActivityNotFoundException
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -37,6 +39,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import java.io.File
 
@@ -61,6 +64,47 @@ fun SeletorFoto(
         }
     }
 
+    fun abrirCamera() {
+        val arquivo = runCatching {
+            File.createTempFile("foto_medtime_", ".jpg", contexto.cacheDir)
+        }.getOrElse {
+            Toast.makeText(contexto, "Não foi possível preparar a captura.", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        try {
+            val foto = FileProvider.getUriForFile(
+                contexto,
+                "${contexto.packageName}.fileprovider",
+                arquivo
+            )
+            fotoEmCaptura = foto
+            camera.launch(foto)
+        } catch (_: ActivityNotFoundException) {
+            arquivo.delete()
+            fotoEmCaptura = null
+            Toast.makeText(contexto, "Nenhum aplicativo de câmera disponível.", Toast.LENGTH_SHORT).show()
+        } catch (_: SecurityException) {
+            arquivo.delete()
+            fotoEmCaptura = null
+            Toast.makeText(contexto, "Permissão de câmera necessária para tirar foto.", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    val permissaoCamera = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { concedida ->
+        if (concedida) {
+            abrirCamera()
+        } else {
+            Toast.makeText(
+                contexto,
+                "Permissão de câmera necessária para tirar foto.",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+
     if (aberto) {
         AlertDialog(
             onDismissRequest = onFechar,
@@ -78,27 +122,17 @@ fun SeletorFoto(
                     OpcaoFoto(
                         titulo = "Tirar foto",
                         icone = Icons.Outlined.CameraAlt,
-                        onClick = tirarFoto@{
+                        onClick = {
                             onFechar()
-                            val arquivo = runCatching {
-                                File.createTempFile("foto_medtime_", ".jpg", contexto.cacheDir)
-                            }.getOrElse {
-                                Toast.makeText(contexto, "Não foi possível preparar a captura.", Toast.LENGTH_SHORT).show()
-                                return@tirarFoto
-                            }
+                            val temPermissao = ContextCompat.checkSelfPermission(
+                                contexto,
+                                Manifest.permission.CAMERA
+                            ) == PackageManager.PERMISSION_GRANTED
 
-                            try {
-                                val foto = FileProvider.getUriForFile(
-                                    contexto,
-                                    "${contexto.packageName}.fileprovider",
-                                    arquivo
-                                )
-                                fotoEmCaptura = foto
-                                camera.launch(foto)
-                            } catch (_: ActivityNotFoundException) {
-                                arquivo.delete()
-                                fotoEmCaptura = null
-                                Toast.makeText(contexto, "Nenhum aplicativo de câmera disponível.", Toast.LENGTH_SHORT).show()
+                            if (temPermissao) {
+                                abrirCamera()
+                            } else {
+                                permissaoCamera.launch(Manifest.permission.CAMERA)
                             }
                         }
                     )

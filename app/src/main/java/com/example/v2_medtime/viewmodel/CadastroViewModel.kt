@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.v2_medtime.data.model.DadosPessoais
 import com.example.v2_medtime.data.repository.CadastroRepository
+import com.example.v2_medtime.utils.formatarErroRede
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import kotlinx.coroutines.launch
@@ -102,7 +103,7 @@ class CadastroViewModel : ViewModel() {
                 }
 
             } catch (error: IOException) {
-                erroEnvioCodigo = "Não foi possível conectar ao servidor."
+                erroEnvioCodigo = formatarErroRede(error, "Não foi possível conectar ao servidor.")
             } catch (error: Exception) {
                 erroEnvioCodigo = "Ocorreu um erro ao enviar o código."
             } finally {
@@ -201,7 +202,7 @@ class CadastroViewModel : ViewModel() {
                         } ?: "Não foi possível concluir o cadastro."
                 }
             } catch (error: IOException) {
-                erroCadastro = "Não foi possível conectar ao servidor."
+                erroCadastro = formatarErroRede(error, "Não foi possível conectar ao servidor.")
             } catch (error: Exception) {
                 erroCadastro = "Ocorreu um erro ao cadastrar o usuário."
             } finally {

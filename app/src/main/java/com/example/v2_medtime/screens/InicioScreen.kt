@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Scaffold
@@ -32,6 +31,7 @@ import com.example.v2_medtime.screens.components.DiaCalendarioChip
 import com.example.v2_medtime.screens.components.EstoqueCircularCard
 import com.example.v2_medtime.screens.components.ProximoMedicamentoCard
 import com.example.v2_medtime.screens.components.PullToRefresh
+import com.example.v2_medtime.screens.components.SemProximasDosesCard
 import com.example.v2_medtime.viewmodel.InicioViewModel
 
 @Composable
@@ -122,37 +122,54 @@ fun InicioScreen(
                     }
 
                     // 3. Lista de Próximos Medicamentos do Dia
-                    items(
-                        items = viewModel.proximosMedicamentos,
-                        key = { it.id }
-                    ) { dose ->
-                        ProximoMedicamentoCard(
-                            item = dose,
-                            expandido = viewModel.cardExpandidoId == dose.id,
-                            onToggleExpandir = { viewModel.alternarExpansaoCard(dose.id) },
-                            onTomarClick = {
-                                viewModel.marcarComoTomado(dose.id) {
-                                    Toast.makeText(
-                                        context,
-                                        "${dose.nome} marcado como tomado!",
-                                        Toast.LENGTH_SHORT
-                                    ).show()
+                    if (viewModel.proximosMedicamentos.isEmpty()) {
+                        item {
+                            val isHoje = viewModel.diasCalendario
+                                .firstOrNull { it.id == viewModel.diaSelecionadoId }
+                                ?.isHoje ?: true
+
+                            SemProximasDosesCard(isHoje = isHoje)
+                        }
+                    } else {
+                        items(
+                            items = viewModel.proximosMedicamentos,
+                            key = { it.id }
+                        ) { dose ->
+                            ProximoMedicamentoCard(
+                                item = dose,
+                                expandido = viewModel.cardExpandidoId == dose.id,
+                                onToggleExpandir = { viewModel.alternarExpansaoCard(dose.id) },
+                                onTomarClick = {
+                                    viewModel.marcarComoTomado(dose.id) {
+                                        Toast.makeText(
+                                            context,
+                                            "${dose.nome} marcado como tomado!",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                },
+                                onAbrirDetalhes = {
+                                    navController.navigate("detalhes_medicamento/${dose.medicamentoId}")
                                 }
-                            },
-                            onAbrirDetalhes = {
-                                navController.navigate("detalhes_medicamento/${dose.medicamentoId}")
-                            }
-                        )
+                            )
+                        }
                     }
 
-                    // 4. Cards Circulares de Estoque (2 colunas lado a lado)
-                    item {
-                        Spacer(modifier = Modifier.height(2.dp))
+                    // 4. Cards Circulares de Estoque (sempre 2 por linha, quantas linhas forem necessárias)
+                    if (viewModel.resumoEstoque.isNotEmpty()) {
+                        item {
+                            Spacer(modifier = Modifier.height(2.dp))
+                        }
+                    }
+
+                    items(
+                        items = viewModel.resumoEstoque.chunked(2)
+                    ) { linhaEstoques ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
-                            viewModel.resumoEstoque.take(2).forEach { estoque ->
+                            linhaEstoques.forEach { estoque ->
                                 EstoqueCircularCard(
                                     item = estoque,
                                     onClick = {
@@ -160,6 +177,10 @@ fun InicioScreen(
                                     },
                                     modifier = Modifier.weight(1f)
                                 )
+                            }
+
+                            if (linhaEstoques.size == 1) {
+                                Spacer(modifier = Modifier.weight(1f))
                             }
                         }
                     }

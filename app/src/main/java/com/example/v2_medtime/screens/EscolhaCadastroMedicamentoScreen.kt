@@ -1,5 +1,7 @@
 package com.example.v2_medtime.screens
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -24,7 +26,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Medication
 import androidx.compose.material.icons.outlined.DocumentScanner
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Info
@@ -52,6 +53,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.navigation.NavController
 import com.example.v2_medtime.R
@@ -106,6 +108,44 @@ fun EscolhaCadastroMedicamentoScreen(
             }
         }
     )
+
+    fun abrirCameraOcr() {
+        val arquivo = File(
+            context.cacheDir,
+            "receita_ocr_${System.currentTimeMillis()}.jpg"
+        )
+        try {
+            val uri = FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                arquivo
+            )
+            caminhoReceitaAtual = arquivo.absolutePath
+            cameraOcrLauncher.launch(uri)
+        } catch (e: Exception) {
+            arquivo.delete()
+            caminhoReceitaAtual = null
+            Toast.makeText(
+                context,
+                "Não foi possível abrir a câmera neste dispositivo.",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+
+    val launcherPermissaoCamera = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { concedida ->
+        if (concedida) {
+            abrirCameraOcr()
+        } else {
+            Toast.makeText(
+                context,
+                "Permissão da câmera necessária para escanear a receita.",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
 
     Box(
         modifier = modifier
@@ -175,14 +215,13 @@ fun EscolhaCadastroMedicamentoScreen(
                 OpcaoCadastroCard(
                     icon = Icons.Outlined.DocumentScanner,
                     titulo = "Escanear Receita",
-                    subtitulo = "Use a câmera para ler\nsua receita com OCR + IA",
+                    subtitulo = "Use a câmera \npara ler sua receita \ncom IA",
                     selecionado = modoSelecionado == ModoCadastro.OCR,
                     onClick = { modoSelecionado = ModoCadastro.OCR }
                 )
 
                 Spacer(modifier = Modifier.height(22.dp))
 
-                // Divisor "ou"
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth()
@@ -207,7 +246,6 @@ fun EscolhaCadastroMedicamentoScreen(
 
                 Spacer(modifier = Modifier.height(20.dp))
 
-                // Banner Informativo Inferior
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
@@ -245,26 +283,15 @@ fun EscolhaCadastroMedicamentoScreen(
                         }
 
                         ModoCadastro.OCR -> {
-                            val arquivo = File(
-                                context.cacheDir,
-                                "receita_ocr_${System.currentTimeMillis()}.jpg"
-                            )
-                            try {
-                                val uri = FileProvider.getUriForFile(
-                                    context,
-                                    "${context.packageName}.fileprovider",
-                                    arquivo
-                                )
-                                caminhoReceitaAtual = arquivo.absolutePath
-                                cameraOcrLauncher.launch(uri)
-                            } catch (e: Exception) {
-                                arquivo.delete()
-                                caminhoReceitaAtual = null
-                                Toast.makeText(
-                                    context,
-                                    "Não foi possível abrir a câmera neste dispositivo.",
-                                    Toast.LENGTH_SHORT
-                                ).show()
+                            val temPermissao = ContextCompat.checkSelfPermission(
+                                context,
+                                Manifest.permission.CAMERA
+                            ) == PackageManager.PERMISSION_GRANTED
+
+                            if (temPermissao) {
+                                abrirCameraOcr()
+                            } else {
+                                launcherPermissaoCamera.launch(Manifest.permission.CAMERA)
                             }
                         }
                     }

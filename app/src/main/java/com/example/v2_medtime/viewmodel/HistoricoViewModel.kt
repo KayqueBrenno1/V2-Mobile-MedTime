@@ -10,6 +10,7 @@ import com.example.v2_medtime.data.model.HistoricoItem
 import com.example.v2_medtime.data.repository.ApiHistoricoRepository
 import kotlinx.coroutines.cancelChildren
 import com.example.v2_medtime.data.repository.HistoricoRepository
+import com.example.v2_medtime.utils.formatarErroRede
 import kotlinx.coroutines.launch
 
 class HistoricoViewModel(
@@ -21,6 +22,9 @@ class HistoricoViewModel(
         private set
 
     var isRefreshing by mutableStateOf(false)
+        private set
+
+    var erroHistorico by mutableStateOf<String?>(null)
         private set
 
     fun atualizarHistorico() {
@@ -51,11 +55,19 @@ class HistoricoViewModel(
         if (isLoading) return
         viewModelScope.launch {
             isLoading = true
-            repository.listarHistorico().onSuccess {
-                listaHistorico.clear()
-                listaHistorico.addAll(it)
+            erroHistorico = null
+            try {
+                repository.listarHistorico()
+                    .onSuccess {
+                        listaHistorico.clear()
+                        listaHistorico.addAll(it)
+                    }
+                    .onFailure { erro ->
+                        erroHistorico = formatarErroRede(erro, "Não foi possível carregar o histórico.")
+                    }
+            } finally {
+                isLoading = false
             }
-            isLoading = false
         }
     }
 }

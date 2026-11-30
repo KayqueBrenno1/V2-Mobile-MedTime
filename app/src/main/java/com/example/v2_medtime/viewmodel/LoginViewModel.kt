@@ -11,9 +11,11 @@ import androidx.lifecycle.viewModelScope
 import com.example.v2_medtime.data.local.TokenManager
 import com.example.v2_medtime.data.model.DadosPessoais
 import com.example.v2_medtime.data.repository.LoginRepository
+import com.example.v2_medtime.utils.formatarErroRede
 import com.google.gson.JsonObject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import java.io.IOException
 import java.time.Instant
 
 class LoginViewModel(application: Application) : AndroidViewModel(application) {
@@ -81,8 +83,8 @@ class LoginViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 } else {
                     val mensagem = try {
-                        val erro = response.errorBody()?.string()
-                        val json = com.google.gson.JsonParser.parseString(erro).asJsonObject
+                        val error = response.errorBody()?.string()
+                        val json = com.google.gson.JsonParser.parseString(error).asJsonObject
                         json.get("message")?.asString
                     } catch (error: Exception) {
                         null
@@ -101,6 +103,8 @@ class LoginViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
 
+            } catch (error: IOException) {
+                erroLogin = formatarErroRede(error, "Não foi possível conectar ao servidor.")
             } catch (error: Exception) {
                 erroLogin = "Não foi possível conectar ao servidor."
             } finally {
@@ -231,13 +235,10 @@ class LoginViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
 
+            } catch (error: IOException) {
+                erroLogin = formatarErroRede(error, "Não foi possível conectar ao servidor.")
             } catch (error: Exception) {
-                android.util.Log.e(
-                    "MedTimeGoogleAPI",
-                    "Erro ao autenticar Google no backend",
-                    error
-                )
-
+                android.util.Log.e("MedTimeGoogleAPI", "Erro ao autenticar Google no backend", error)
                 erroLogin = "Não foi possível conectar ao servidor."
             } finally {
                 carregando = false
@@ -339,13 +340,10 @@ class LoginViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
 
+            } catch (error: IOException) {
+                erroLogin = formatarErroRede(error, "Não foi possível concluir o cadastro.")
             } catch (error: Exception) {
-                android.util.Log.e(
-                    "MedTimeGoogleCadastro",
-                    "Erro ao concluir cadastro Google",
-                    error
-                )
-
+                android.util.Log.e("MedTimeGoogleCadastro", "Erro ao concluir cadastro Google", error)
                 erroLogin = "Não foi possível concluir o cadastro."
             } finally {
                 carregando = false
