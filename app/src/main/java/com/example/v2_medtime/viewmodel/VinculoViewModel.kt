@@ -10,6 +10,7 @@ import com.example.v2_medtime.data.remote.mensagemDeErro
 import com.example.v2_medtime.data.remote.texto
 import com.example.v2_medtime.data.repository.VinculoRepository
 import com.example.v2_medtime.screens.PacienteVinculado
+import com.example.v2_medtime.utils.formatarErroRede
 import com.google.gson.JsonObject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.cancelChildren
@@ -120,7 +121,7 @@ class VinculoViewModel(
             } catch (cancelamento: CancellationException) {
                 throw cancelamento
             } catch (erro: Exception) {
-                onErro(erro.message ?: "Erro de comunicação com o servidor.")
+                onErro(formatarErroRede(erro, "Erro de comunicação com o servidor."))
             } finally {
                 isRefreshing = false
             }
@@ -211,7 +212,7 @@ class VinculoViewModel(
                     onSucesso()
                 }
                 .onFailure { erro ->
-                    onErro(erro.message ?: "Não foi possível encerrar o vínculo.")
+                    onErro(formatarErroRede(erro, "Não foi possível encerrar o vínculo."))
                 }
         }
     }
@@ -228,7 +229,7 @@ class VinculoViewModel(
             } catch (cancelamento: CancellationException) {
                 throw cancelamento
             } catch (erro: Exception) {
-                onErro(erro.message ?: "Erro de comunicação com o servidor.")
+                onErro(formatarErroRede(erro, "Erro de comunicação com o servidor."))
             } finally {
                 if (!silencioso) carregando = false
             }

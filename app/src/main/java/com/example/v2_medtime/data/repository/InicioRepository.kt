@@ -8,6 +8,9 @@ import com.example.v2_medtime.data.remote.RetrofitClient
 import com.example.v2_medtime.data.remote.texto
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import java.io.File
 import java.time.Instant
 import java.time.LocalDate
@@ -54,6 +57,58 @@ class ApiInicioRepository(
         return total
     }
 
+    private fun extrairImagem(obj: JsonObject): String? {
+        val direta = obj.texto("imagem")?.takeIf { it.isNotBlank() }
+            ?: obj.texto("imagem_medicamento")?.takeIf { it.isNotBlank() }
+        if (direta != null) return direta
+
+        val medElemento = obj.get("medicamento")
+        val medObj = when {
+            medElemento == null -> null
+            medElemento.isJsonObject -> medElemento.asJsonObject
+            medElemento.isJsonArray -> medElemento.asJsonArray.firstOrNull()
+                ?.takeIf { it.isJsonObject }?.asJsonObject
+            else -> null
+        }
+        return medObj?.texto("imagem")?.takeIf { it.isNotBlank() }
+    }
+
+    private fun extrairIdReceita(obj: JsonObject): Long? {
+        val direto = obj.texto("id_receita_medica")?.toLongOrNull()
+            ?: obj.texto("id")?.toLongOrNull()
+        if (direto != null) return direto
+
+        val recElemento = obj.get("receita_medica")
+        val recObj = when {
+            recElemento == null -> null
+            recElemento.isJsonObject -> recElemento.asJsonObject
+            recElemento.isJsonArray -> recElemento.asJsonArray.firstOrNull()
+                ?.takeIf { it.isJsonObject }?.asJsonObject
+            else -> null
+        }
+        return recObj?.texto("id_receita_medica")?.toLongOrNull()
+            ?: recObj?.texto("id")?.toLongOrNull()
+    }
+
+    private suspend fun carregarImagensPorReceita(): Map<Long, String> = try {
+        val resposta = api.listarReceitas(idUsuario)
+        if (resposta.code() == 404) {
+            emptyMap()
+        } else {
+            resposta.objetos("receita_medica", "Não foi possível localizar as receitas.")
+                .mapNotNull { dados ->
+                    val idReceita = extrairIdReceita(dados) ?: return@mapNotNull null
+                    val imagem = extrairImagem(dados) ?: return@mapNotNull null
+                    idReceita to imagem
+                }
+                .toMap()
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        emptyMap()
+    }
+
     override suspend fun obterDiasCalendario(): Result<List<DiaCalendarioItem>> {
         val hoje = LocalDate.now()
         val idioma = Locale.forLanguageTag("pt-BR")
@@ -70,33 +125,40 @@ class ApiInicioRepository(
     }
 
     override suspend fun obterProximosMedicamentos(diaId: String) = requisitar {
-        val fuso = ZoneId.systemDefault()
-        val resposta = api.consultarAgenda(idUsuario, diaId, fuso.id)
-        val agenda = resposta.objetos("agenda", "Não foi possível carregar a agenda.")
-        dosesPorId.clear()
+        coroutineScope {
+            val fuso = ZoneId.systemDefault()
+            val agendaDeferred = async { api.consultarAgenda(idUsuario, diaId, fuso.id) }
+            val imagensDeferred = async { carregarImagensPorReceita() }
 
-        agenda.mapNotNull { dose ->
-            val idReceita = dose.texto("id_receita_medica")?.toLongOrNull() ?: return@mapNotNull null
-            val horario = dose.texto("horario_programado") ?: return@mapNotNull null
-            val instante = Instant.parse(horario)
-            val idDose = ++proximoIdDose
-            dosesPorId[idDose] = idReceita to horario
+            val resposta = agendaDeferred.await()
+            val agenda = resposta.objetos("agenda", "Não foi possível carregar a agenda.")
+            val imagensPorReceita = imagensDeferred.await()
+            dosesPorId.clear()
 
-            ProximoMedicamentoItem(
-                id = idDose,
-                medicamentoId = idReceita,
-                nome = dose.texto("nome_medicamento").orEmpty(),
-                concentracao = dose.texto("concentracao").orEmpty(),
-                unidadeMedida = dose.texto("unidade_concentracao").orEmpty(),
-                dosagemTexto = listOfNotNull(dose.texto("dosagem"), dose.texto("tipo_dosagem")).joinToString(" "),
-                horario = instante.atZone(fuso).format(DateTimeFormatter.ofPattern("HH:mm")),
-                horarioProgramado = instante,
-                status = when (dose.texto("status")?.trim()?.uppercase()) {
-                    "TOMADO" -> StatusDoseHoje.TOMADO
-                    "ATRASADO" -> StatusDoseHoje.ATRASADO
-                    else -> StatusDoseHoje.PENDENTE
-                }
-            )
+            agenda.mapNotNull { dose ->
+                val idReceita = dose.texto("id_receita_medica")?.toLongOrNull() ?: return@mapNotNull null
+                val horario = dose.texto("horario_programado") ?: return@mapNotNull null
+                val instante = Instant.parse(horario)
+                val idDose = ++proximoIdDose
+                dosesPorId[idDose] = idReceita to horario
+
+                ProximoMedicamentoItem(
+                    id = idDose,
+                    medicamentoId = idReceita,
+                    nome = dose.texto("nome_medicamento").orEmpty(),
+                    concentracao = dose.texto("concentracao").orEmpty(),
+                    unidadeMedida = dose.texto("unidade_concentracao").orEmpty(),
+                    dosagemTexto = listOfNotNull(dose.texto("dosagem"), dose.texto("tipo_dosagem")).joinToString(" "),
+                    horario = instante.atZone(fuso).format(DateTimeFormatter.ofPattern("HH:mm")),
+                    horarioProgramado = instante,
+                    status = when (dose.texto("status")?.trim()?.uppercase()) {
+                        "TOMADO" -> StatusDoseHoje.TOMADO
+                        "ATRASADO" -> StatusDoseHoje.ATRASADO
+                        else -> StatusDoseHoje.PENDENTE
+                    },
+                    imagemUrl = extrairImagem(dose) ?: imagensPorReceita[idReceita]
+                )
+            }
         }
     }
 

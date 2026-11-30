@@ -13,6 +13,7 @@ import com.example.v2_medtime.data.repository.ApiMedicamentoRepository
 import com.example.v2_medtime.data.repository.MedicamentoRepository
 import com.example.v2_medtime.notifications.AgendadorAlarmesMedicamento
 import com.example.v2_medtime.notifications.VerificacaoPeriodicaWorker
+import com.example.v2_medtime.utils.formatarErroRede
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.launch
@@ -81,7 +82,7 @@ class MedicamentoViewModel(
                         listaMedicamentos.addAll(itens)
                     }
                     .onFailure { erro ->
-                        erroMensagem = erro.message ?: "Erro ao carregar medicamentos"
+                        erroMensagem = formatarErroRede(erro, "Erro ao carregar medicamentos")
                     }
             } finally {
                 carregandoLista = false
@@ -130,7 +131,7 @@ class MedicamentoViewModel(
                         listaMedicamentos.addAll(itens)
                     }
                     .onFailure { erro ->
-                        erroMensagem = erro.message ?: "Erro ao carregar medicamentos"
+                        erroMensagem = formatarErroRede(erro, "Erro ao carregar medicamentos")
                     }
             } finally {
                 carregandoLista = false
@@ -166,7 +167,7 @@ class MedicamentoViewModel(
                     onSucesso()
                 }
                 .onFailure { erro ->
-                    erroMensagem = erro.message ?: "Erro ao cadastrar medicamento"
+                    erroMensagem = formatarErroRede(erro, "Erro ao cadastrar medicamento")
                 }
             isLoading = false
         }
@@ -195,7 +196,7 @@ class MedicamentoViewModel(
                     onSucesso()
                 }
                 .onFailure { erro ->
-                    erroMensagem = erro.message ?: "Erro ao atualizar medicamento"
+                    erroMensagem = formatarErroRede(erro, "Erro ao atualizar medicamento")
                 }
             isLoading = false
         }
@@ -224,7 +225,7 @@ class MedicamentoViewModel(
                     onSucesso()
                 }
                 .onFailure { erro ->
-                    erroMensagem = erro.message ?: "Erro ao atualizar estoque"
+                    erroMensagem = formatarErroRede(erro, "Erro ao atualizar estoque")
                 }
             isLoading = false
         }
@@ -245,7 +246,7 @@ class MedicamentoViewModel(
                     onSucesso()
                 }
                 .onFailure { erro ->
-                    erroMensagem = erro.message ?: "Erro ao excluir medicamento"
+                    erroMensagem = formatarErroRede(erro, "Erro ao excluir medicamento")
                 }
             isLoading = false
         }
@@ -275,7 +276,7 @@ class MedicamentoViewModel(
                     onSucesso()
                 }
                 .onFailure { erro ->
-                    erroMensagem = erro.message ?: "Não foi possível ler a receita"
+                    erroMensagem = formatarErroRede(erro, "Não foi possível ler a receita")
                 }
             isEscaneandoOcr = false
         }
@@ -340,8 +341,9 @@ class MedicamentoViewModel(
                     )
                     val novoItem = resultado.getOrNull()
                     if (novoItem == null) {
-                        erroMensagem = resultado.exceptionOrNull()?.message
-                            ?: "Não foi possível cadastrar um medicamento da receita."
+                        erroMensagem = resultado.exceptionOrNull()?.let {
+                            formatarErroRede(it, "Não foi possível cadastrar um medicamento da receita.")
+                        } ?: "Não foi possível cadastrar um medicamento da receita."
                         return@launch
                     }
 

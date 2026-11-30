@@ -25,7 +25,8 @@ data class ProximoMedicamentoItem(
     val dosagemTexto: String,
     val horario: String,
     val horarioProgramado: Instant,
-    val status: StatusDoseHoje
+    val status: StatusDoseHoje,
+    val imagemUrl: String? = null
 ) {
     fun podeTomar(agora: Instant = Instant.now()): Boolean =
         !agora.isBefore(horarioProgramado.minus(Duration.ofMinutes(30)))

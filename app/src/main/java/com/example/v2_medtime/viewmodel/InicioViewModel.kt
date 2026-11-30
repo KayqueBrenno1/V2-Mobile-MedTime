@@ -15,6 +15,7 @@ import com.example.v2_medtime.data.model.StatusDoseHoje
 import com.example.v2_medtime.data.repository.ApiInicioRepository
 import com.example.v2_medtime.data.repository.InicioRepository
 import com.example.v2_medtime.notifications.VerificacaoPeriodicaWorker
+import com.example.v2_medtime.utils.formatarErroRede
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.launch
 import java.time.DayOfWeek
@@ -60,6 +61,7 @@ class InicioViewModel(
         if (isLoading || isRefreshing) return
         viewModelScope.launch {
             isRefreshing = true
+            erroInicio = null
             try {
                 if (diasCalendario.isEmpty()) {
                     atualizarDiasDaSemana(0, selecionarHoje = true)
@@ -70,6 +72,10 @@ class InicioViewModel(
                 repository.obterResumoEstoque().onSuccess { estoques ->
                     resumoEstoque.clear()
                     resumoEstoque.addAll(estoques)
+                }.onFailure {
+                    if (erroInicio == null) {
+                        erroInicio = formatarErroRede(it, "Não foi possível carregar o resumo do estoque.")
+                    }
                 }
             } finally {
                 isRefreshing = false
@@ -123,6 +129,7 @@ class InicioViewModel(
         if (isLoading) return
         viewModelScope.launch {
             isLoading = true
+            erroInicio = null
             try {
                 if (diasCalendario.isEmpty()) {
                     atualizarDiasDaSemana(0, selecionarHoje = true)
@@ -133,6 +140,10 @@ class InicioViewModel(
                 repository.obterResumoEstoque().onSuccess { estoques ->
                     resumoEstoque.clear()
                     resumoEstoque.addAll(estoques)
+                }.onFailure {
+                    if (erroInicio == null) {
+                        erroInicio = formatarErroRede(it, "Não foi possível carregar o resumo do estoque.")
+                    }
                 }
             } finally {
                 isLoading = false
@@ -193,9 +204,10 @@ class InicioViewModel(
             proximosMedicamentos.clear()
             proximosMedicamentos.addAll(doses)
             cardExpandidoId = doses.firstOrNull { it.status != StatusDoseHoje.TOMADO }?.id
+            erroInicio = null
         }.onFailure {
             proximosMedicamentos.clear()
-            erroInicio = it.message ?: "Não foi possível carregar a agenda."
+            erroInicio = formatarErroRede(it, "Não foi possível carregar a agenda.")
         }
     }
 
@@ -222,7 +234,7 @@ class InicioViewModel(
                 VerificacaoPeriodicaWorker.executarAgora(getApplication())
                 onSucesso()
             }.onFailure {
-                erroInicio = it.message ?: "Não foi possível registrar a dose."
+                erroInicio = formatarErroRede(it, "Não foi possível registrar a dose.")
             }
         }
     }

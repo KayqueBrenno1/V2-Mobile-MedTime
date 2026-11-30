@@ -14,9 +14,11 @@ import com.example.v2_medtime.data.remote.confirmouSucesso
 import com.example.v2_medtime.data.remote.mensagemDeErro
 import com.example.v2_medtime.data.remote.texto
 import com.example.v2_medtime.data.repository.PerfilRepository
+import com.example.v2_medtime.utils.formatarErroRede
 import com.google.gson.JsonObject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Locale
 
@@ -108,6 +110,8 @@ class PerfilViewModel(application: Application) : AndroidViewModel(application) 
                 }
             } catch (cancelamento: CancellationException) {
                 throw cancelamento
+            } catch (erro: IOException) {
+                erroPerfil = formatarErroRede(erro, "Não foi possível salvar o perfil.")
             } catch (_: Exception) {
                 erroPerfil = "Não foi possível salvar o perfil."
             } finally {
