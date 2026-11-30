@@ -282,39 +282,59 @@ private fun ConteudoInicioPaciente(
                 }
 
                 item {
-                    Row(
+                    Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                            .padding(top = 4.dp)
+                            .clip(RoundedCornerShape(22.dp))
+                            .clickable {
+                                navController.navigate("perfil_paciente/${paciente.id}")
+                            },
+                        shape = RoundedCornerShape(22.dp),
+                        color = Color.White,
+                        shadowElevation = 2.dp
                     ) {
-                        AvatarCircularUsuario(
-                            nome = paciente.nome,
-                            fotoModel = paciente.fotoUrl,
-                            tamanho = 68
-                        )
-
-                        Spacer(modifier = Modifier.width(14.dp))
-
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = paciente.nome,
-                                color = TextoEscuroPaciente,
-                                fontSize = 22.sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            AvatarCircularUsuario(
+                                nome = paciente.nome,
+                                fotoModel = paciente.fotoUrl,
+                                tamanho = 62
                             )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = "Paciente acompanhado",
-                                color = TextoSecundarioPaciente,
-                                fontSize = 14.sp
+
+                            Spacer(modifier = Modifier.width(14.dp))
+
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = paciente.nome,
+                                    color = TextoEscuroPaciente,
+                                    fontSize = 20.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = "Ver perfil e gerenciar vínculo",
+                                    color = TextoSecundarioPaciente,
+                                    fontSize = 13.sp
+                                )
+                            }
+
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = "Abrir perfil do paciente",
+                                tint = TextoSecundarioPaciente,
+                                modifier = Modifier.size(22.dp)
                             )
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
                 }
 
                 item {

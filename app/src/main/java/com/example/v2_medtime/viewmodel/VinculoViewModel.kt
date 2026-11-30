@@ -10,6 +10,7 @@ import com.example.v2_medtime.data.remote.mensagemDeErro
 import com.example.v2_medtime.data.remote.texto
 import com.example.v2_medtime.data.repository.VinculoRepository
 import com.example.v2_medtime.screens.PacienteVinculado
+import com.example.v2_medtime.utils.FormatadorCampos
 import com.example.v2_medtime.utils.formatarErroRede
 import com.google.gson.JsonObject
 import kotlinx.coroutines.CancellationException
@@ -140,19 +141,34 @@ class VinculoViewModel(
                     ?.getAsJsonArray("vinculo_paciente")
                     ?.mapNotNull { elem ->
                         val obj = elem.takeIf { it.isJsonObject }?.asJsonObject ?: return@mapNotNull null
-                        val id = obj.texto("id_paciente")?.toIntOrNull() ?: return@mapNotNull null
-                        val nome = obj.texto("nome_paciente")
+                        val pacienteObj = obj.get("paciente")?.takeIf { it.isJsonObject }?.asJsonObject
+
+                        val id = (obj.texto("id_paciente") ?: obj.texto("id") ?: pacienteObj?.texto("id"))
+                            ?.toIntOrNull() ?: return@mapNotNull null
+                        val nome = (obj.texto("nome_paciente") ?: obj.texto("nome") ?: pacienteObj?.texto("nome"))
                             ?.takeIf { it.isNotBlank() }
-                            ?: obj.texto("nome")?.takeIf { it.isNotBlank() }
                             ?: "Paciente #$id"
-                        val foto = obj.texto("foto_paciente")
+                        val foto = (obj.texto("foto_paciente") ?: obj.texto("foto") ?: pacienteObj?.texto("foto"))
                             ?.takeIf { it.isNotBlank() }
-                            ?: obj.texto("foto")?.takeIf { it.isNotBlank() }
+                        val email = (obj.texto("email") ?: pacienteObj?.texto("email"))
+                            ?.takeIf { it.isNotBlank() }
+                        val telefoneBruto = (obj.texto("telefone") ?: pacienteObj?.texto("telefone"))
+                            ?.takeIf { it.isNotBlank() }
+                        val cpf = (obj.texto("cpf") ?: pacienteObj?.texto("cpf"))
+                            ?.takeIf { it.isNotBlank() }
+                        val dataNascimentoBruta = (obj.texto("data_nascimento") ?: pacienteObj?.texto("data_nascimento"))
+                            ?.takeIf { it.isNotBlank() }
 
                         PacienteVinculado(
                             id = id,
                             nome = nome,
-                            fotoUrl = foto
+                            fotoUrl = foto,
+                            email = email,
+                            telefone = telefoneBruto?.let(FormatadorCampos::telefone)?.takeIf { it.isNotBlank() },
+                            cpf = cpf?.let(FormatadorCampos::cpf)?.takeIf { it.isNotBlank() },
+                            dataNascimento = dataNascimentoBruta
+                                ?.let(FormatadorCampos::dataParaExibicao)
+                                ?.takeIf { it.isNotBlank() }
                         )
                     }.orEmpty()
 
@@ -204,11 +220,15 @@ class VinculoViewModel(
         onSucesso: () -> Unit,
         onErro: (String) -> Unit
     ) {
+        if (carregando) return
         val pacienteId = idPaciente.takeIf { it > 0L } ?: meuCuidador?.idPaciente ?: 0L
         executar(onErro) {
             repositorio.encerrarVinculo(pacienteId)
                 .onSuccess {
                     meuCuidador = null
+                    if (pacienteId > 0L) {
+                        pacientes = pacientes.filterNot { it.id.toLong() == pacienteId }
+                    }
                     onSucesso()
                 }
                 .onFailure { erro ->

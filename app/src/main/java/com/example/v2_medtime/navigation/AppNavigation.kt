@@ -50,6 +50,7 @@ import com.example.v2_medtime.screens.MedicamentosIdentificadosScreen
 import com.example.v2_medtime.screens.MeuCuidadorScreen
 import com.example.v2_medtime.screens.PacienteVinculado
 import com.example.v2_medtime.screens.PerfilCuidadorScreen
+import com.example.v2_medtime.screens.PerfilPacienteScreen
 import com.example.v2_medtime.screens.PerfilScreen
 import com.example.v2_medtime.screens.VinculoRealizadoScreen
 import com.example.v2_medtime.screens.VisaoPacienteScreen
@@ -702,6 +703,37 @@ fun AppNavigation(
                     inicioViewModel = inicioViewModel,
                     medicamentoViewModel = medicamentoViewModel,
                     historicoViewModel = historicoViewModel
+                )
+            }
+
+            composable("perfil_paciente/{pacienteId}") { backStackEntry ->
+                val pacienteId = backStackEntry.arguments ?.getString("pacienteId") ?.toIntOrNull() ?: 0
+
+                val paciente = vinculoViewModel.pacientes.find { it.id == pacienteId }
+                    ?: PacienteVinculado(id = pacienteId, nome = "Paciente")
+
+                PerfilPacienteScreen(
+                    paciente = paciente,
+                    onVoltar = { navController.popBackStack() },
+                    desvinculando = vinculoViewModel.carregando,
+                    onDesvincularPaciente = { pacienteSelecionado ->
+                        vinculoViewModel.encerrarVinculo(
+                            idPaciente = pacienteSelecionado.id.toLong(),
+                            onSucesso = {
+                                inicioViewModel.iniciarSessao(0L, "")
+                                medicamentoViewModel.iniciarSessao(0L)
+                                historicoViewModel.iniciarSessao(0L)
+                                mostrarMensagem("Paciente desvinculado com sucesso.")
+                                if (!navController.popBackStack("visao_paciente/{pacienteId}", inclusive = true)) {
+                                    navController.navigate("gerenciar_pacientes") {
+                                        popUpTo("gerenciar_pacientes") { inclusive = false }
+                                        launchSingleTop = true
+                                    }
+                                }
+                            },
+                            onErro = mostrarMensagem
+                        )
+                    }
                 )
             }
 

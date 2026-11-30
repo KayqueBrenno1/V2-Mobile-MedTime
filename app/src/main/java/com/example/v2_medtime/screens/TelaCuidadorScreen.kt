@@ -39,7 +39,11 @@ import kotlinx.coroutines.launch
 data class PacienteVinculado(
     val id: Int,
     val nome: String,
-    val fotoUrl: String? = null
+    val fotoUrl: String? = null,
+    val email: String? = null,
+    val telefone: String? = null,
+    val cpf: String? = null,
+    val dataNascimento: String? = null
 )
 
 private val AzulPacientes = Color(0xFF108BD5)
