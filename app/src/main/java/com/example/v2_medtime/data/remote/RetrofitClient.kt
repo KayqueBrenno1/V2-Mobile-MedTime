@@ -9,6 +9,8 @@ import okhttp3.Request
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import java.util.concurrent.TimeUnit
+import okhttp3.logging.HttpLoggingInterceptor
+
 
 object RetrofitClient {
     private const val BASE_URL = "https://medtime-backend.onrender.com"
@@ -16,6 +18,11 @@ object RetrofitClient {
 
     fun inicializar(context: Context) {
         applicationContext = context.applicationContext
+    }
+
+
+    private val loggingInterceptor = HttpLoggingInterceptor().apply {
+        level = HttpLoggingInterceptor.Level.BODY
     }
 
     private val client: OkHttpClient by lazy {
@@ -26,8 +33,20 @@ object RetrofitClient {
             .callTimeout(75, TimeUnit.SECONDS)
             .retryOnConnectionFailure(true)
             .addInterceptor(AuthInterceptor(applicationContext))
+            .addInterceptor(loggingInterceptor)
             .build()
     }
+
+//    private val client: OkHttpClient by lazy {
+//        OkHttpClient.Builder()
+//            .connectTimeout(60, TimeUnit.SECONDS)
+//            .readTimeout(60, TimeUnit.SECONDS)
+//            .writeTimeout(60, TimeUnit.SECONDS)
+//            .callTimeout(75, TimeUnit.SECONDS)
+//            .retryOnConnectionFailure(true)
+//            .addInterceptor(AuthInterceptor(applicationContext))
+//            .build()
+//    }
 
     private val ocrClient: OkHttpClient by lazy {
         client.newBuilder()

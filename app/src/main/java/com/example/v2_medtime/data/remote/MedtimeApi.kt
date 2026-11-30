@@ -52,7 +52,7 @@ interface MedTimeApi {
     suspend fun redefinirSenha(@Body dados: JsonObject): Response<JsonObject>
 
     @Headers("Content-Type: application/json")
-    @PUT("v1/healthSystem/medtime/usuario/{id}")
+    @PATCH("v1/healthSystem/medtime/usuario/{id}")
     suspend fun atualizarUsuario(
         @Path("id") idUsuario: Long,
         @Body dados: JsonObject
