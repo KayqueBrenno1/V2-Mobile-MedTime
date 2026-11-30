@@ -22,6 +22,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.outlined.Badge
+import androidx.compose.material.icons.outlined.Cake
 import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.outlined.LinkOff
@@ -65,8 +67,10 @@ fun PerfilPacienteScreen(
     onVoltar: () -> Unit,
     onDesvincularPaciente: (PacienteVinculado) -> Unit,
     desvinculando: Boolean = false,
-    email: String? = null,
-    telefone: String? = null,
+    email: String? = paciente.email,
+    telefone: String? = paciente.telefone,
+    cpf: String? = paciente.cpf,
+    dataNascimento: String? = paciente.dataNascimento,
     modifier: Modifier = Modifier
 ) {
     var mostrarDialogoDesvincular by remember { mutableStateOf(false) }
@@ -261,29 +265,45 @@ fun PerfilPacienteScreen(
                             valor = paciente.nome
                         )
 
-                        if (!email.isNullOrBlank()) {
-                            HorizontalDivider(
-                                modifier = Modifier.padding(vertical = 12.dp),
-                                color = Color(0xFFF1F5F9)
-                            )
-                            LinhaInfoPaciente(
-                                icone = Icons.Outlined.Email,
-                                rotulo = "E-mail",
-                                valor = email
-                            )
-                        }
+                        HorizontalDivider(
+                            modifier = Modifier.padding(vertical = 12.dp),
+                            color = Color(0xFFF1F5F9)
+                        )
+                        LinhaInfoPaciente(
+                            icone = Icons.Outlined.Email,
+                            rotulo = "E-mail",
+                            valor = email?.takeIf { it.isNotBlank() } ?: "Não informado"
+                        )
 
-                        if (!telefone.isNullOrBlank()) {
-                            HorizontalDivider(
-                                modifier = Modifier.padding(vertical = 12.dp),
-                                color = Color(0xFFF1F5F9)
-                            )
-                            LinhaInfoPaciente(
-                                icone = Icons.Outlined.Phone,
-                                rotulo = "Telefone",
-                                valor = telefone
-                            )
-                        }
+                        HorizontalDivider(
+                            modifier = Modifier.padding(vertical = 12.dp),
+                            color = Color(0xFFF1F5F9)
+                        )
+                        LinhaInfoPaciente(
+                            icone = Icons.Outlined.Phone,
+                            rotulo = "Telefone",
+                            valor = telefone?.takeIf { it.isNotBlank() } ?: "Não informado"
+                        )
+
+                        HorizontalDivider(
+                            modifier = Modifier.padding(vertical = 12.dp),
+                            color = Color(0xFFF1F5F9)
+                        )
+                        LinhaInfoPaciente(
+                            icone = Icons.Outlined.Badge,
+                            rotulo = "Cpf",
+                            valor = cpf?.takeIf { it.isNotBlank() } ?: "Não informado"
+                        )
+
+                        HorizontalDivider(
+                            modifier = Modifier.padding(vertical = 12.dp),
+                            color = Color(0xFFF1F5F9)
+                        )
+                        LinhaInfoPaciente(
+                            icone = Icons.Outlined.Cake,
+                            rotulo = "Data de nascimento",
+                            valor = dataNascimento?.takeIf { it.isNotBlank() } ?: "Não informado"
+                        )
                     }
                 }
             }
