@@ -1,6 +1,5 @@
 package com.example.v2_medtime.screens
 
-import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -22,10 +21,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.Logout
-import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material.icons.outlined.LocationOn
-import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.PersonOutline
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -45,7 +42,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -69,7 +65,6 @@ fun PerfilScreen(
     perfilCuidador: Boolean = false,
     onVoltarPacientes: (() -> Unit)? = null
 ) {
-    val context = LocalContext.current
     val perfil = viewModel.perfil
     var mostrarDialogoSair by remember { mutableStateOf(false) }
 
@@ -202,29 +197,19 @@ fun PerfilScreen(
                     }
 
                     PerfilOpcaoCard(
-                        icon = Icons.Outlined.Lock,
-                        iconeFundo = Color(0xFFE3F7F2),
-                        iconeCor = Color(0xFF16A37A),
-                        titulo = "Alterar senha",
+                        icon = Icons.Outlined.Settings,
+                        iconeFundo = Color(0xFFE8EFF7),
+                        iconeCor = Color(0xFF1E3A5F),
+                        titulo = "Configurações",
                         onClick = {
-                            navController.navigate("alterar_senha")
-                        }
-                    )
-
-                    PerfilOpcaoCard(
-                        icon = Icons.Outlined.LocationOn,
-                        iconeFundo = Color(0xFFE5F3FD),
-                        iconeCor = Color(0xFF1592D0),
-                        titulo = "Localização",
-                        onClick = {
-                            Toast.makeText(context, "Permissões de localização", Toast.LENGTH_SHORT).show()
+                            navController.navigate("configuracoes")
                         }
                     )
                 }
 
                 Spacer(modifier = Modifier.height(22.dp))
 
-                // Botão "Sair da conta" (Card rosado suave com ícone e texto vermelhos)
+                // Botão "Sair da conta"
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()

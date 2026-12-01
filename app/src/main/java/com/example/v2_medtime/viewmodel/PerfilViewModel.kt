@@ -69,7 +69,7 @@ class PerfilViewModel(application: Application) : AndroidViewModel(application) 
 
         if (perfil.id <= 0L || dataApi == null) {
             erroPerfil = if (dataApi == null) "Informe a data de nascimento no formato DD/MM/AAAA."
-                else "Entre novamente para editar o perfil."
+            else "Entre novamente para editar o perfil."
             return
         }
 
@@ -114,6 +114,55 @@ class PerfilViewModel(application: Application) : AndroidViewModel(application) 
                 erroPerfil = formatarErroRede(erro, "Não foi possível salvar o perfil.")
             } catch (_: Exception) {
                 erroPerfil = "Não foi possível salvar o perfil."
+            } finally {
+                isLoading = false
+            }
+        }
+    }
+
+    fun desativarConta(
+        onSucesso: () -> Unit,
+        onErro: (String) -> Unit
+    ) {
+        if (isLoading) {
+            onErro("Aguarde a operação atual finalizar.")
+            return
+        }
+
+        if (perfil.id <= 0L) {
+            val mensagem = "Entre novamente para desativar a conta."
+            erroPerfil = mensagem
+            onErro(mensagem)
+            return
+        }
+
+        viewModelScope.launch {
+            isLoading = true
+            erroPerfil = null
+
+            try {
+                val resposta = repositorio.desativarConta(perfil.id)
+                if (resposta.confirmouSucesso()) {
+                    gerenciadorToken.removerToken()
+                    perfil = PerfilUsuario()
+                    erroPerfil = null
+                    AuthSessionEvents.notifySessionEnded()
+                    onSucesso()
+                } else {
+                    val mensagem = resposta.mensagemDeErro("Não foi possível desativar a conta.")
+                    erroPerfil = mensagem
+                    onErro(mensagem)
+                }
+            } catch (cancelamento: CancellationException) {
+                throw cancelamento
+            } catch (erro: IOException) {
+                val mensagem = formatarErroRede(erro, "Não foi possível desativar a conta.")
+                erroPerfil = mensagem
+                onErro(mensagem)
+            } catch (_: Exception) {
+                val mensagem = "Não foi possível desativar a conta."
+                erroPerfil = mensagem
+                onErro(mensagem)
             } finally {
                 isLoading = false
             }

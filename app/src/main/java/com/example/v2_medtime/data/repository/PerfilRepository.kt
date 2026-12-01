@@ -38,4 +38,8 @@ class PerfilRepository(
 
         return RetrofitClient.api.atualizarUsuario(perfil.id, dados)
     }
+
+    suspend fun desativarConta(id: Long): Response<JsonObject> {
+        return RetrofitClient.api.desativarUsuario(id)
+    }
 }

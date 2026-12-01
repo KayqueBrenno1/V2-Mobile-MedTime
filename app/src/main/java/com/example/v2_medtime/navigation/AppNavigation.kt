@@ -38,6 +38,7 @@ import com.example.v2_medtime.screens.AlterarSenhaScreen
 import com.example.v2_medtime.screens.CadastroSucessoMedicamentoScreen
 import com.example.v2_medtime.screens.CodigoGeradoScreen
 import com.example.v2_medtime.screens.CompletarDadosOcrScreen
+import com.example.v2_medtime.screens.ConfiguracoesScreen
 import com.example.v2_medtime.screens.DetalhesMedicamentoScreen
 import com.example.v2_medtime.screens.EditarPerfilScreen
 import com.example.v2_medtime.screens.EscolhaCadastroMedicamentoScreen
@@ -761,6 +762,13 @@ fun AppNavigation(
                     idPaciente = perfilViewModel.perfil.id,
                     onErro = mostrarMensagem,
                     onSucesso = mostrarMensagem
+                )
+            }
+
+            composable("configuracoes") {
+                ConfiguracoesScreen(
+                    navController = navController,
+                    viewModel = perfilViewModel
                 )
             }
 
