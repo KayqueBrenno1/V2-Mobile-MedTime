@@ -13,7 +13,7 @@ import java.util.concurrent.TimeUnit
 
 
 object RetrofitClient {
-    private const val BASE_URL = "http://192.168.18.7:8080"
+    private const val BASE_URL = "https://medtime-backend.onrender.com"
     private lateinit var applicationContext: Context
 
     fun inicializar(context: Context) {
