@@ -2,7 +2,6 @@ package com.example.v2_medtime.viewmodel
 
 import android.app.Application
 import android.util.Base64
-import com.google.gson.JsonParser
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -13,6 +12,7 @@ import com.example.v2_medtime.data.model.DadosPessoais
 import com.example.v2_medtime.data.repository.LoginRepository
 import com.example.v2_medtime.utils.formatarErroRede
 import com.google.gson.JsonObject
+import com.google.gson.JsonParser
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.io.IOException
@@ -48,52 +48,77 @@ class LoginViewModel(application: Application) : AndroidViewModel(application) {
     var dadosGoogleCadastro by mutableStateOf<JsonObject?>(null)
         private set
 
-    fun autenticarLogin(email: String, senha: String) {
+    var contaDesativadaPendente by mutableStateOf(false)
+        private set
 
-        if (carregando)
-            return
+    private var credenciaisReativacao: Pair<String, String>? = null
+    private var tokenGoogleReativacao: String? = null
+
+    private fun extrairStringSegura(json: JsonObject?, chave: String): String? =
+        json?.get(chave)?.takeUnless { it.isJsonNull }?.asString
+
+    private fun isContaDesativada(errorBody: String?): Boolean = runCatching {
+        if (errorBody.isNullOrBlank()) return false
+        val json = JsonParser.parseString(errorBody).asJsonObject
+        val flagRaiz = json.get("conta_desativada")
+            ?.takeUnless { it.isJsonNull }?.asBoolean == true
+        val flagResponse = json.get("response")
+            ?.takeIf { it.isJsonObject }?.asJsonObject
+            ?.get("conta_desativada")
+            ?.takeUnless { it.isJsonNull }?.asBoolean == true
+        flagRaiz || flagResponse
+    }.getOrDefault(false)
+
+    private fun concluirLoginTradicional(usuario: JsonObject?) {
+        val jwt = extrairStringSegura(usuario, "jwt")
+
+        if (usuario != null && !jwt.isNullOrBlank()) {
+            if (tokenManager.salvarSessao(jwt, usuario)) {
+                usuarioAutenticado = usuario
+                cuidadorAutenticado = obterIdPerfil(jwt) == 1
+                loginConcluido = true
+            } else {
+                erroLogin = "Não foi possível salvar sua sessão."
+            }
+        } else {
+            erroLogin = "Resposta de autenticação inválida."
+        }
+    }
+
+    fun autenticarLogin(email: String, senha: String) {
+        if (carregando) return
 
         viewModelScope.launch {
             carregando = true
             erroLogin = null
             loginConcluido = false
             usuarioAutenticado = null
+            cancelarReativacaoConta()
 
             try {
                 val response = repository.autenticarLogin(email, senha)
 
                 if (response.isSuccessful) {
-                    val usuario = response.body()
-
-                    if (usuario != null &&
-                        usuario.has("jwt") &&
-                        !usuario.get("jwt").isJsonNull
-                    ) {
-                        val jwt = usuario.get("jwt").asString
-
-                        if (jwt.isNotBlank() && tokenManager.salvarSessao(jwt, usuario)) {
-                            usuarioAutenticado = usuario
-                            cuidadorAutenticado = obterIdPerfil(jwt) == 1
-                            loginConcluido = true
-                        } else {
-                            erroLogin = "Não foi possível salvar sua sessão."
-                        }
-                    } else {
-                        erroLogin = "Resposta de autenticação inválida."
-                    }
+                    concluirLoginTradicional(response.body())
                 } else {
-                    val mensagem = try {
-                        val error = response.errorBody()?.string()
-                        val json = com.google.gson.JsonParser.parseString(error).asJsonObject
-                        json.get("message")?.asString
-                    } catch (error: Exception) {
-                        null
-                    }
+                    val errorBody = response.errorBody()?.string()
 
                     android.util.Log.e(
                         "MEDTIME_LOGIN",
-                        "HTTP ${response.code()} - ${response.errorBody()?.string()}"
+                        "HTTP ${response.code()} - $errorBody"
                     )
+
+                    if (response.code() == 403 && isContaDesativada(errorBody)) {
+                        credenciaisReativacao = email to senha
+                        tokenGoogleReativacao = null
+                        contaDesativadaPendente = true
+                        return@launch
+                    }
+
+                    val mensagem = runCatching {
+                        val json = JsonParser.parseString(errorBody).asJsonObject
+                        extrairStringSegura(json, "message")
+                    }.getOrNull()
 
                     erroLogin = mensagem ?: when (response.code()) {
                         400 -> "Informe seu e-mail e senha."
@@ -103,6 +128,8 @@ class LoginViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
 
+            } catch (cancelamento: CancellationException) {
+                throw cancelamento
             } catch (error: IOException) {
                 erroLogin = formatarErroRede(error, "Não foi possível conectar ao servidor.")
             } catch (error: Exception) {
@@ -114,9 +141,10 @@ class LoginViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun obterIdPerfil(jwt: String): Int? = runCatching {
-        val conteudo = Base64.decode(jwt.split('.')[1], Base64.URL_SAFE)
-        JsonParser.parseString(conteudo.toString(Charsets.UTF_8))
-            .asJsonObject.get("role")?.asInt
+        val parte = jwt.split('.')[1]
+        val conteudo = Base64.decode(parte, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
+        JsonParser.parseString(String(conteudo, Charsets.UTF_8))
+            .asJsonObject.get("role")?.takeUnless { it.isJsonNull }?.asInt
     }.getOrNull()
 
     suspend fun restaurarSessao(): Boolean {
@@ -167,6 +195,7 @@ class LoginViewModel(application: Application) : AndroidViewModel(application) {
         cadastroGoogleNecessario = false
         tokenGoogleCadastro = null
         dadosGoogleCadastro = null
+        cancelarReativacaoConta()
     }
 
     private fun tokenExpirado(jwt: String): Boolean = runCatching {
@@ -184,33 +213,37 @@ class LoginViewModel(application: Application) : AndroidViewModel(application) {
     fun limparEstadoLogin() {
         erroLogin = null
         loginConcluido = false
+        cancelarReativacaoConta()
     }
 
     fun autenticarGoogle(tokenGoogle: String) {
+        if (carregando) return
+
         viewModelScope.launch {
             carregando = true
             erroLogin = null
             cadastroGoogleNecessario = false
+            cancelarReativacaoConta()
 
             try {
                 val response = repository.autenticarGoogle(tokenGoogle)
 
                 if (response.isSuccessful) {
-                    val dados = response.body() ?.getAsJsonObject("response")
+                    val dados = response.body()?.getAsJsonObject("response")
 
                     if (dados == null) {
                         erroLogin = "Resposta inválida do servidor."
                         return@launch
                     }
 
-                    if (dados.get("cadastro_necessario")?.asBoolean == true) {
+                    if (dados.get("cadastro_necessario")?.takeUnless { it.isJsonNull }?.asBoolean == true) {
                         tokenGoogleCadastro = tokenGoogle
                         dadosGoogleCadastro = dados
                         cadastroGoogleNecessario = true
                         return@launch
                     }
 
-                    val jwt = dados.get("jwt")?.asString
+                    val jwt = extrairStringSegura(dados, "jwt")
 
                     if (jwt.isNullOrBlank()) {
                         erroLogin = "O servidor não retornou um token válido."
@@ -227,6 +260,20 @@ class LoginViewModel(application: Application) : AndroidViewModel(application) {
                     loginConcluido = true
 
                 } else {
+                    val errorBody = response.errorBody()?.string()
+
+                    android.util.Log.e(
+                        "MedTimeGoogleAPI",
+                        "HTTP ${response.code()} - $errorBody"
+                    )
+
+                    if (response.code() == 403 && isContaDesativada(errorBody)) {
+                        tokenGoogleReativacao = tokenGoogle
+                        credenciaisReativacao = null
+                        contaDesativadaPendente = true
+                        return@launch
+                    }
+
                     erroLogin = when (response.code()) {
                         400 -> "Não foi possível validar sua conta Google."
                         401 -> "Autenticação Google inválida ou expirada."
@@ -235,6 +282,8 @@ class LoginViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
 
+            } catch (cancelamento: CancellationException) {
+                throw cancelamento
             } catch (error: IOException) {
                 erroLogin = formatarErroRede(error, "Não foi possível conectar ao servidor.")
             } catch (error: Exception) {
@@ -246,7 +295,90 @@ class LoginViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun confirmarReativacaoConta() {
+        if (carregando) return
+
+        val credenciais = credenciaisReativacao
+        val tokenGoogle = tokenGoogleReativacao
+
+        viewModelScope.launch {
+            carregando = true
+            erroLogin = null
+
+            try {
+                if (credenciais != null) {
+                    val response = repository.reativarConta(credenciais.first, credenciais.second)
+
+                    if (response.isSuccessful) {
+                        cancelarReativacaoConta()
+                        concluirLoginTradicional(response.body())
+                    } else {
+                        val errorBody = response.errorBody()?.string()
+                        android.util.Log.e(
+                            "MEDTIME_REATIVAR",
+                            "HTTP ${response.code()} - $errorBody"
+                        )
+                        cancelarReativacaoConta()
+                        erroLogin = when (response.code()) {
+                            401 -> "E-mail ou senha inválidos."
+                            else -> "Não foi possível reativar sua conta (${response.code()})."
+                        }
+                    }
+                } else if (!tokenGoogle.isNullOrBlank()) {
+                    val response = repository.reativarContaGoogle(tokenGoogle)
+
+                    if (response.isSuccessful) {
+                        val dados = response.body()?.getAsJsonObject("response")
+                        val jwt = extrairStringSegura(dados, "jwt")
+
+                        if (dados != null && !jwt.isNullOrBlank() && tokenManager.salvarSessao(jwt, dados)) {
+                            cancelarReativacaoConta()
+                            usuarioAutenticado = dados
+                            cuidadorAutenticado = obterIdPerfil(jwt) == 1
+                            loginConcluido = true
+                        } else {
+                            cancelarReativacaoConta()
+                            erroLogin = "Conta reativada, mas não foi possível iniciar a sessão."
+                        }
+                    } else {
+                        val errorBody = response.errorBody()?.string()
+                        android.util.Log.e(
+                            "MEDTIME_REATIVAR_GOOGLE",
+                            "HTTP ${response.code()} - $errorBody"
+                        )
+                        cancelarReativacaoConta()
+                        erroLogin = when (response.code()) {
+                            401 -> "Sua autenticação Google expirou. Tente entrar novamente."
+                            else -> "Não foi possível reativar sua conta Google (${response.code()})."
+                        }
+                    }
+                } else {
+                    cancelarReativacaoConta()
+                }
+            } catch (cancelamento: CancellationException) {
+                throw cancelamento
+            } catch (error: IOException) {
+                cancelarReativacaoConta()
+                erroLogin = formatarErroRede(error, "Não foi possível conectar ao servidor.")
+            } catch (error: Exception) {
+                android.util.Log.e("MEDTIME_REATIVAR", "Erro ao reativar conta", error)
+                cancelarReativacaoConta()
+                erroLogin = "Não foi possível reativar sua conta."
+            } finally {
+                carregando = false
+            }
+        }
+    }
+
+    fun cancelarReativacaoConta() {
+        contaDesativadaPendente = false
+        credenciaisReativacao = null
+        tokenGoogleReativacao = null
+    }
+
     fun cadastrarUsuarioGoogle(dados: DadosPessoais, idRole: Int) {
+        if (carregando) return
+
         viewModelScope.launch {
             carregando = true
             erroLogin = null
@@ -290,7 +422,7 @@ class LoginViewModel(application: Application) : AndroidViewModel(application) {
                         return@launch
                     }
 
-                    var jwt = resultado.get("jwt")?.asString
+                    var jwt = extrairStringSegura(resultado, "jwt")
 
                     var dadosUsuario = resultado
 
@@ -310,7 +442,7 @@ class LoginViewModel(application: Application) : AndroidViewModel(application) {
                             return@launch
                         }
 
-                        jwt = resultadoLogin.get("jwt")?.asString
+                        jwt = extrairStringSegura(resultadoLogin, "jwt")
                         dadosUsuario = resultadoLogin
                     }
 
@@ -340,6 +472,8 @@ class LoginViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
 
+            } catch (cancelamento: CancellationException) {
+                throw cancelamento
             } catch (error: IOException) {
                 erroLogin = formatarErroRede(error, "Não foi possível concluir o cadastro.")
             } catch (error: Exception) {

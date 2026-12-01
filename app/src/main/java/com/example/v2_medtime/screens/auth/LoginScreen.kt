@@ -27,8 +27,10 @@ import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -36,6 +38,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -62,7 +65,11 @@ fun LoginScreen(
     onEntrar: (String, String) -> Unit,
     onEsqueceuSenha: () -> Unit,
     onEntrarGoogle: () -> Unit,
-    onCadastrar: () -> Unit
+    onCadastrar: () -> Unit,
+    mostrarDialogReativacao: Boolean = false,
+    carregando: Boolean = false,
+    onConfirmarReativacao: () -> Unit = {},
+    onCancelarReativacao: () -> Unit = {}
 ) {
     var email by rememberSaveable { mutableStateOf("") }
     var senha by rememberSaveable { mutableStateOf("") }
@@ -379,6 +386,62 @@ fun LoginScreen(
 
                 Spacer(modifier = Modifier.height(30.dp))
             }
+        }
+
+        if (mostrarDialogReativacao) {
+            AlertDialog(
+                onDismissRequest = {
+                    if (!carregando) onCancelarReativacao()
+                },
+                containerColor = colorResource(R.color.branco),
+                titleContentColor = azulTexto,
+                textContentColor = azulTexto,
+                title = {
+                    Text(
+                        text = "Reativar conta",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 20.sp
+                    )
+                },
+                text = {
+                    Text(
+                        text = "Esta conta foi desativada anteriormente. Deseja reativá-la agora e continuar usando o MedTime?",
+                        fontSize = 16.sp
+                    )
+                },
+                confirmButton = {
+                    Button(
+                        onClick = onConfirmarReativacao,
+                        enabled = !carregando,
+                        shape = RoundedCornerShape(50),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = azulBotao,
+                            contentColor = Color.White
+                        )
+                    ) {
+                        if (carregando) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                color = Color.White,
+                                strokeWidth = 2.dp
+                            )
+                        } else {
+                            Text("Reativar")
+                        }
+                    }
+                },
+                dismissButton = {
+                    TextButton(
+                        onClick = onCancelarReativacao,
+                        enabled = !carregando
+                    ) {
+                        Text(
+                            text = "Cancelar",
+                            color = azulTexto
+                        )
+                    }
+                }
+            )
         }
     }
 }

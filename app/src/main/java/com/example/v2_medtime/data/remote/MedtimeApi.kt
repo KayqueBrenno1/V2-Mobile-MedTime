@@ -61,6 +61,12 @@ interface MedTimeApi {
     @PATCH("v1/healthSystem/medtime/usuario/{id}/desativar")
     suspend fun desativarUsuario(@Path("id") id: Long): Response<JsonObject>
 
+    @POST("v1/healthSystem/medtime/usuario/reativar")
+        suspend fun reativarConta(@Body body: JsonObject): Response<JsonObject>
+
+    @POST("v1/healthSystem/medtime/usuario/google/reativar")
+    suspend fun reativarContaGoogle(@Body body: JsonObject): Response<JsonObject>
+
     @POST("v1/healthSystem/medtime/codigo_vinculo/gerar")
     suspend fun gerarCodigoVinculo(): Response<JsonObject>
 
