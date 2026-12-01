@@ -7,7 +7,6 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 class LoginRepository {
-
     suspend fun validarSessao(idUsuario: Long, cuidador: Boolean): Response<JsonObject> =
         if (cuidador) {
             RetrofitClient.api.listarPacientesVinculados()
@@ -82,5 +81,20 @@ class LoginRepository {
         }
 
         return RetrofitClient.api.redefinirSenha(dados)
+    }
+
+    suspend fun reativarConta(email: String, senha: String): Response<JsonObject> {
+        val body = JsonObject().apply {
+            addProperty("email", email)
+            addProperty("senha", senha)
+        }
+        return RetrofitClient.api.reativarConta(body)
+    }
+
+    suspend fun reativarContaGoogle(tokenGoogle: String): Response<JsonObject> {
+        val body = JsonObject().apply {
+            addProperty("token", tokenGoogle)
+        }
+        return RetrofitClient.api.reativarContaGoogle(body)
     }
 }

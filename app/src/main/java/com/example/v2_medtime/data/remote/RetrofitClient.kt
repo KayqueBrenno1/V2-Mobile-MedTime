@@ -6,14 +6,14 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import java.util.concurrent.TimeUnit
-import okhttp3.logging.HttpLoggingInterceptor
 
 
 object RetrofitClient {
-    private const val BASE_URL = "https://medtime-backend.onrender.com"
+    private const val BASE_URL = "http://192.168.18.7:8080"
     private lateinit var applicationContext: Context
 
     fun inicializar(context: Context) {

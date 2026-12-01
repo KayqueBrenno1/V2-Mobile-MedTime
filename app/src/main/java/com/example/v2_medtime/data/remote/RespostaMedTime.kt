@@ -5,7 +5,7 @@ import com.google.gson.JsonParser
 import retrofit2.Response
 
 internal fun Response<JsonObject>.confirmouSucesso(): Boolean =
-    isSuccessful && body()?.get("status")?.asBoolean == true
+    isSuccessful && (code() == 204 || body()?.get("status")?.asBoolean == true)
 
 internal fun Response<JsonObject>.mensagemDeErro(mensagemPadrao: String): String {
     val corpo = errorBody()?.string()

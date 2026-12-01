@@ -1,12 +1,19 @@
 package com.example.v2_medtime.navigation
 
-import android.widget.Toast
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -18,13 +25,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.example.v2_medtime.R
 import com.example.v2_medtime.data.local.NotificacaoStorage
 import com.example.v2_medtime.data.model.AlarmeMedicamento
 import com.example.v2_medtime.data.remote.AuthSessionEvents
@@ -38,12 +50,12 @@ import com.example.v2_medtime.screens.AlterarSenhaScreen
 import com.example.v2_medtime.screens.CadastroSucessoMedicamentoScreen
 import com.example.v2_medtime.screens.CodigoGeradoScreen
 import com.example.v2_medtime.screens.CompletarDadosOcrScreen
+import com.example.v2_medtime.screens.ConfiguracoesScreen
 import com.example.v2_medtime.screens.DetalhesMedicamentoScreen
 import com.example.v2_medtime.screens.EditarPerfilScreen
 import com.example.v2_medtime.screens.EscolhaCadastroMedicamentoScreen
 import com.example.v2_medtime.screens.EstoqueMedicamentoScreen
 import com.example.v2_medtime.screens.GerarCodigoScreen
-import com.example.v2_medtime.screens.GerenciarPacientesScreen
 import com.example.v2_medtime.screens.InserirCodigoVinculoScreen
 import com.example.v2_medtime.screens.MedicamentoScreen
 import com.example.v2_medtime.screens.MedicamentosIdentificadosScreen
@@ -51,7 +63,6 @@ import com.example.v2_medtime.screens.MeuCuidadorScreen
 import com.example.v2_medtime.screens.PacienteVinculado
 import com.example.v2_medtime.screens.PerfilCuidadorScreen
 import com.example.v2_medtime.screens.PerfilPacienteScreen
-import com.example.v2_medtime.screens.PerfilScreen
 import com.example.v2_medtime.screens.VinculoRealizadoScreen
 import com.example.v2_medtime.screens.VisaoPacienteScreen
 import com.example.v2_medtime.screens.auth.BoasVindasScreen
@@ -270,8 +281,8 @@ fun AppNavigation(
     }
 
     // ESTADOS DO LOGIN
-    LaunchedEffect(loginViewModel.carregando) {
-        if (loginViewModel.carregando) {
+    LaunchedEffect(loginViewModel.carregando, loginViewModel.contaDesativadaPendente) {
+        if (loginViewModel.carregando && !loginViewModel.contaDesativadaPendente) {
             loadingViewModel.mostrar("Entrando na sua conta...")
         } else {
             loadingViewModel.ocultar()
@@ -437,6 +448,13 @@ fun AppNavigation(
                         navController.navigate("login")
                     }
                 )
+                if (loginViewModel.contaDesativadaPendente) {
+                    DialogReativarConta(
+                        carregando = loginViewModel.carregando,
+                        onConfirmar = { loginViewModel.confirmarReativacaoConta() },
+                        onCancelar = { loginViewModel.cancelarReativacaoConta() }
+                    )
+                }
             }
 
             composable("escolha_perfil") {
@@ -565,6 +583,7 @@ fun AppNavigation(
             composable("login") {
                 LoginScreen(
                     onVoltar = {
+                        loginViewModel.cancelarReativacaoConta()
                         navController.popBackStack()
                     },
                     onEntrar = { email, senha ->
@@ -579,6 +598,14 @@ fun AppNavigation(
                     onEntrarGoogle = autenticarComGoogle,
                     onCadastrar = {
                         navController.navigate("escolha_perfil")
+                    },
+                    mostrarDialogReativacao = loginViewModel.contaDesativadaPendente,
+                    carregando = loginViewModel.carregando,
+                    onConfirmarReativacao = {
+                        loginViewModel.confirmarReativacaoConta()
+                    },
+                    onCancelarReativacao = {
+                        loginViewModel.cancelarReativacaoConta()
                     }
                 )
             }
@@ -764,6 +791,13 @@ fun AppNavigation(
                 )
             }
 
+            composable("configuracoes") {
+                ConfiguracoesScreen(
+                    navController = navController,
+                    viewModel = perfilViewModel
+                )
+            }
+
             composable("inserir_codigo_vinculo") {
                 InserirCodigoVinculoScreen(
                     navController = navController,
@@ -927,4 +961,68 @@ fun AppNavigation(
             mensagem = if (vinculoViewModel.carregando || recuperacaoSenhaViewModel.carregando) "Aguarde..." else loadingViewModel.mensagem
         )
     }
+}
+
+@Composable
+private fun DialogReativarConta(
+    carregando: Boolean,
+    onConfirmar: () -> Unit,
+    onCancelar: () -> Unit
+) {
+    val azulTexto = colorResource(R.color.azul_texto)
+    val azulBotao = colorResource(R.color.azul_botao)
+
+    AlertDialog(
+        onDismissRequest = {
+            if (!carregando) onCancelar()
+        },
+        containerColor = colorResource(R.color.branco),
+        titleContentColor = azulTexto,
+        textContentColor = azulTexto,
+        title = {
+            Text(
+                text = "Reativar conta",
+                fontWeight = FontWeight.Bold,
+                fontSize = 20.sp
+            )
+        },
+        text = {
+            Text(
+                text = "Esta conta foi desativada anteriormente. Deseja reativá-la agora e continuar usando o MedTime?",
+                fontSize = 16.sp
+            )
+        },
+        confirmButton = {
+            Button(
+                onClick = onConfirmar,
+                enabled = !carregando,
+                shape = RoundedCornerShape(50),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = azulBotao,
+                    contentColor = Color.White
+                )
+            ) {
+                if (carregando) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        color = Color.White,
+                        strokeWidth = 2.dp
+                    )
+                } else {
+                    Text("Reativar")
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onCancelar,
+                enabled = !carregando
+            ) {
+                Text(
+                    text = "Cancelar",
+                    color = azulTexto
+                )
+            }
+        }
+    )
 }
